@@ -69,6 +69,7 @@ import {
     }
 
     .btn-capturar {
+      max-width: 100%;
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
@@ -115,6 +116,7 @@ import {
         font-size: 0.88rem;
         color: #263238;
         font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
       }
 
       small {

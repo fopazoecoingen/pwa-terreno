@@ -107,11 +107,23 @@
 }
 
 .fila-2 {
-  grid-template-columns: 1fr 1fr;
+  // minmax(0, …): sin esto la columna no baja del ancho "natural" del campo y se desborda.
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .fila-3 {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+// Teléfonos angostos: temperatura y viento lado a lado, humedad abajo a lo ancho.
+@media (max-width: 479px) {
+  .fila-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > mat-form-field:last-child {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 .archivos {
@@ -277,5 +289,126 @@
     font-size: 0.78rem;
     font-weight: 700;
     color: #6b7b88;
+  }
+}
+
+// ── Responsive ────────────────────────────────────────────────────────────────
+
+// Los campos de Material traen un ancho fijo (180 px) en el área del input: en columnas
+// angostas eso empuja el campo fuera de la tarjeta.
+:host ::ng-deep {
+  .mat-mdc-form-field,
+  .mat-mdc-text-field-wrapper,
+  .mat-mdc-form-field-flex,
+  .mat-mdc-form-field-infix {
+    min-width: 0;
+  }
+
+  .mat-mdc-form-field-infix {
+    width: auto;
+  }
+
+  .mat-mdc-form-field-text-suffix {
+    flex: none;
+    padding-left: 2px;
+    white-space: nowrap;
+    color: #7c8a96;
+  }
+
+  // Etiquetas largas en campos angostos: se cortan con "…" en vez de montarse.
+  .mat-mdc-floating-label {
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // iOS Safari: el input type="time" tiene ancho mínimo propio, texto centrado y otra altura.
+  input[type='time'] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 1.5em;
+    text-align: left;
+    background: transparent;
+  }
+
+  input[type='time']::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+
+  // Inputs numéricos: sin flechas (no sirven en móvil y quitan espacio).
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .mat-mdc-select-value {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 479px) {
+  // Menos padding anidado (sección → tarjeta → cuerpo) para ganar ancho útil.
+  .ruido {
+    padding: 0.6rem 0.5rem;
+  }
+
+  .receptor-cuerpo {
+    padding: 0.25rem 0.55rem 0.65rem;
+  }
+
+  .fila-2,
+  .fila-3 {
+    gap: 0.4rem;
+  }
+
+  // Padding lateral interno de los campos más compacto.
+  :host ::ng-deep .mdc-text-field--outlined {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  :host ::ng-deep .mat-mdc-select-arrow-wrapper {
+    padding-left: 2px;
+  }
+
+  .archivo {
+    padding: 0.4rem 0.3rem 0.3rem;
+  }
+
+  .archivo-datos {
+    gap: 0.3rem;
+
+    .archivo-num {
+      width: 1rem;
+    }
+
+    .btn-quitar-fila {
+      width: 36px;
+      height: 36px;
+      padding: 6px;
+    }
+  }
+
+  .adjunto {
+    padding-left: 1.3rem;
+  }
+
+  .receptor-acciones button {
+    flex: 1 1 auto;
+  }
+
+  .btn-fila {
+    align-self: stretch;
   }
 }
