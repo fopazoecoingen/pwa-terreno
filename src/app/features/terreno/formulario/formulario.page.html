@@ -63,6 +63,29 @@
     <textarea matInput rows="4" formControlName="observacion"></textarea>
   </mat-form-field>
 
+  @if (esRuido()) {
+    @if (cargandoRuido()) {
+      <div class="state-inline">
+        <mat-spinner diameter="28"></mat-spinner> Cargando la medición de ruido…
+      </div>
+    } @else if (!ruidoCargado()) {
+      <div class="offline-banner">
+        <mat-icon>graphic_eq</mat-icon>
+        <span>
+          Sin conexión: no se pudo leer la medición de ruido ya enviada. Se conservará tal como
+          está en el servidor; para editarla abre el registro con internet.
+        </span>
+      </div>
+    } @else {
+      <app-medicion-ruido [(receptores)]="receptoresRuido" [(adjuntos)]="adjuntosRuido" />
+    }
+  } @else if (ruidoCargado() && receptoresRuido().length > 0) {
+    <p class="hint warn-del">
+      Este registro tiene {{ receptoresRuido().length }} medición(es) de ruido: se borrarán al
+      guardar si el tipo de lugar no es "Ruido".
+    </p>
+  }
+
   <div class="fotos-block">
     <div class="fotos-header">
       <strong>Fotos</strong>
@@ -134,26 +157,42 @@
       type="button"
       (click)="guardarBorrador()"
       [disabled]="guardando() || enviando() || eliminando()"
+      [class.cargando]="guardando()"
+      [attr.aria-busy]="guardando()"
     >
-      @if (guardando()) {
-        <mat-spinner diameter="18"></mat-spinner>
-      } @else {
-        <mat-icon>save</mat-icon>
-      }
-      Guardar borrador
+      <span class="btn-contenido">
+        @if (guardando()) {
+          <span class="loader" aria-hidden="true"></span>
+          Guardando…
+        } @else {
+          <mat-icon>save</mat-icon>
+          Guardar borrador
+        }
+      </span>
     </button>
 
-    <button mat-flat-button color="primary" class="btn-enviar" type="submit" [disabled]="enviando() || guardando() || eliminando()">
-      @if (enviando()) {
-        <mat-spinner diameter="20"></mat-spinner>
-      } @else {
-        <mat-icon>{{ online() ? 'cloud_upload' : 'schedule_send' }}</mat-icon>
-      }
-      @if (serverId()) {
-        {{ online() ? 'Guardar cambios' : 'Encolar cambios' }}
-      } @else {
-        {{ online() ? 'Enviar registro' : 'Encolar envío' }}
-      }
+    <button
+      mat-flat-button
+      color="primary"
+      class="btn-enviar"
+      type="submit"
+      [disabled]="enviando() || guardando() || eliminando()"
+      [class.cargando]="enviando()"
+      [attr.aria-busy]="enviando()"
+    >
+      <span class="btn-contenido">
+        @if (enviando()) {
+          <span class="loader" aria-hidden="true"></span>
+          {{ online() ? (serverId() ? 'Guardando cambios…' : 'Enviando…') : 'Encolando…' }}
+        } @else {
+          <mat-icon>{{ online() ? 'cloud_upload' : 'schedule_send' }}</mat-icon>
+          @if (serverId()) {
+            {{ online() ? 'Guardar cambios' : 'Encolar cambios' }}
+          } @else {
+            {{ online() ? 'Enviar registro' : 'Encolar envío' }}
+          }
+        }
+      </span>
     </button>
 
     @if (localId() && !serverId()) {
@@ -165,8 +204,10 @@
         (click)="eliminarBorrador()"
         [disabled]="eliminando() || enviando() || guardando()"
       >
-        <mat-icon>delete</mat-icon>
-        Eliminar borrador
+        <span class="btn-contenido">
+          <mat-icon>delete</mat-icon>
+          Eliminar borrador
+        </span>
       </button>
     }
   </div>

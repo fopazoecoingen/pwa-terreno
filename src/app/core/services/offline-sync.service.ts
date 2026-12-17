@@ -4,8 +4,18 @@ import { ConnectivityService } from './connectivity.service';
 import { OfflineStoreService } from './offline-store.service';
 import { SessionService } from './session.service';
 import { TerrenoApiService } from './terreno-api.service';
-import type { RegistroLocal, SyncResultado } from '../models/offline-registro.model';
+import type {
+  ReceptorRuidoLocal,
+  RegistroLocal,
+  SyncResultado,
+} from '../models/offline-registro.model';
+import { esRuido, type RegistroTerrenoCreacion } from '../models/terreno.model';
 import { mensajeErrorHttp } from '../utils/http-error';
+import {
+  emparejarArchivosServidor,
+  receptoresAPayload,
+  receptoresServidorALocal,
+} from '../utils/ruido';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineSyncService {
@@ -76,13 +86,20 @@ export class OfflineSyncService {
     let serverId = working.serverId && working.serverId > 0 ? working.serverId : null;
     const yaExistiaEnServidor = !!serverId;
 
-    const payload = {
+    // Medición de ruido: si el detalle no se cargó en el teléfono se manda null y el servidor
+    // conserva lo que tenga; si el tipo dejó de ser "Ruido" se manda [] para borrarlo.
+    const ruidoCargado = working.receptoresRuido !== undefined;
+    const ruido = esRuido(working.descripcion);
+    const receptoresLocales = working.receptoresRuido ?? [];
+
+    const payload: RegistroTerrenoCreacion = {
       nombreTerreno: working.nombreTerreno,
       descripcion: working.descripcion,
       observacion: working.observacion,
       blobStorage: working.blobStorage,
       usuarioId: working.usuarioId,
       servicioEcoingenId: working.servicioId ?? 0,
+      receptoresRuido: !ruidoCargado ? null : ruido ? receptoresAPayload(receptoresLocales) : [],
     };
 
     if (serverId) {
@@ -144,10 +161,21 @@ export class OfflineSyncService {
     // Tras sync OK, liberar fotos locales pendientes (siguen en Blob del servidor).
     if (fotosValidas.length > 0) {
       await this.store.reemplazarFotos(working.localId, []);
+      working = { ...working, fotosEsperadas: 0 };
+      await this.store.guardarRegistro(working);
     }
+
+    const receptoresFinales = await this.sincronizarArchivosRuido(
+      working,
+      serverId,
+      ruidoCargado && ruido,
+      receptoresLocales,
+      yaExistiaEnServidor,
+    );
 
     await this.store.guardarRegistro({
       ...working,
+      receptoresRuido: ruidoCargado ? receptoresFinales : working.receptoresRuido,
       serverId,
       estadoSync: 'sincronizado',
       ultimoError: null,
@@ -155,5 +183,64 @@ export class OfflineSyncService {
       rutasAEliminar: [],
       fechaModificacion: new Date().toISOString(),
     });
+  }
+
+  /**
+   * Con el registro ya guardado, sube los archivos del sonómetro pendientes y quita los marcados.
+   * Los Id de las filas cambian en cada guardado, por eso se vuelve a leer el registro y se
+   * emparejan por posición/número. Devuelve el detalle tal como quedó en el servidor.
+   */
+  private async sincronizarArchivosRuido(
+    registro: RegistroLocal,
+    serverId: number,
+    conRuido: boolean,
+    receptoresLocales: ReceptorRuidoLocal[],
+    yaExistiaEnServidor: boolean,
+  ): Promise<ReceptorRuidoLocal[]> {
+    const pendientes = await this.store.listarAdjuntosRuido(registro.localId);
+    if (!conRuido) {
+      if (pendientes.length) await this.store.reemplazarAdjuntosRuido(registro.localId, []);
+      return [];
+    }
+
+    const aQuitar = receptoresLocales
+      .flatMap((r) => r.archivos)
+      .filter((a) => a.quitarAdjunto && a.tieneAdjuntoServidor);
+
+    let servidor = (await firstValueFrom(this.api.obtener(serverId))).receptoresRuido;
+    if (!pendientes.length && !aQuitar.length) {
+      return receptoresServidorALocal(servidor);
+    }
+
+    const filas = emparejarArchivosServidor(receptoresLocales, servidor);
+    let subidos = 0;
+    try {
+      for (const fila of aQuitar) {
+        const enServidor = filas.get(fila.clave);
+        if (enServidor?.tieneAdjunto) {
+          await firstValueFrom(this.api.eliminarAdjuntoRuido(serverId, enServidor.id));
+        }
+      }
+      for (const adjunto of pendientes) {
+        const enServidor = filas.get(adjunto.archivoClave);
+        if (!enServidor) {
+          // La fila se borró o quedó sin número: el archivo ya no tiene dónde ir.
+          await this.store.eliminarAdjuntoRuido(adjunto.archivoClave);
+          continue;
+        }
+        await this.api.subirAdjuntoRuido(serverId, enServidor.id, adjunto.blob, adjunto.nombre);
+        // Quitarlo del teléfono apenas sube: si falla el siguiente no se vuelve a subir.
+        await this.store.eliminarAdjuntoRuido(adjunto.archivoClave);
+        subidos += 1;
+      }
+    } catch (err) {
+      const verbo = yaExistiaEnServidor ? 'actualizado' : 'creado';
+      throw new Error(
+        `Registro #${serverId} ${verbo}, pero falló la subida de archivos del sonómetro (${subidos}/${pendientes.length}): ${mensajeErrorHttp(err, 'error de red o almacenamiento')}`,
+      );
+    }
+
+    servidor = (await firstValueFrom(this.api.obtener(serverId))).receptoresRuido;
+    return receptoresServidorALocal(servidor);
   }
 }

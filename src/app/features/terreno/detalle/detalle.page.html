@@ -56,6 +56,81 @@
       </button>
     }
 
+    @if (esRuido(r.descripcion) || r.receptoresRuido.length) {
+      <section class="ruido">
+        <h3>Medición de ruido ({{ r.receptoresRuido.length }})</h3>
+        @if (!r.receptoresRuido.length) {
+          <p class="muted">Sin mediciones registradas.</p>
+        }
+        @for (m of r.receptoresRuido; track m.id) {
+          <article class="receptor">
+            <header>
+              <strong>{{ m.receptor }}</strong>
+              <span class="pill">{{ etiquetaPeriodo(m.periodo) }}</span>
+              <span class="pill alt">{{ etiquetaTipo(m.tipoMedicion) }}</span>
+            </header>
+            @if (m.horaInicio || m.horaFin) {
+              <p><mat-icon>schedule</mat-icon> {{ m.horaInicio || '—' }} – {{ m.horaFin || '—' }}</p>
+            }
+            @if (clima(m); as c) {
+              <p><mat-icon>thermostat</mat-icon> {{ c }}</p>
+            }
+            @if (ubicacionDe(m); as u) {
+              <app-ubicacion-gps class="ubicacion" [ubicacion]="u" [deshabilitado]="true" />
+            }
+            @if (m.observacion) {
+              <p class="obs">{{ m.observacion }}</p>
+            }
+            <table class="archivos">
+              <thead>
+                <tr>
+                  <th>N° archivo</th>
+                  <th>dB</th>
+                  <th>
+                    {{ m.archivos.length }}{{ esperados(m) ? '/' + esperados(m) : '' }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of m.archivos; track a.id) {
+                  <tr>
+                    <td>
+                      {{ a.numeroArchivo }}
+                      @if (a.observacion) {
+                        <small>{{ a.observacion }}</small>
+                      }
+                    </td>
+                    <td>{{ a.resultadoDb ?? '—' }}</td>
+                    <td class="accion">
+                      @if (a.tieneAdjunto) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          (click)="descargarArchivoRuido(a)"
+                          [disabled]="descargandoArchivo() !== null"
+                          [attr.aria-label]="'Descargar ' + (a.nombreArchivoOriginal || 'archivo')"
+                        >
+                          @if (descargandoArchivo() === a.id) {
+                            <mat-spinner diameter="18"></mat-spinner>
+                          } @else {
+                            <mat-icon>download</mat-icon>
+                          }
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3" class="muted">Sin archivos.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </article>
+        }
+      </section>
+    }
+
     <section class="fotos">
       <h3>Fotos ({{ imagenes().length }})</h3>
       @if (imagenes().length === 0) {

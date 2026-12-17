@@ -10,6 +10,9 @@ export const API = {
   registroEliminarImagen: (id: number, ruta: string) =>
     `${environment.apiUrl}RegistroTerreno/${id}/imagen?ruta=${encodeURIComponent(ruta)}`,
   registroInforme: (id: number) => `${environment.apiUrl}RegistroTerreno/${id}/informe`,
+  /** Archivo del sonómetro de una fila de medición de ruido (POST sube, GET descarga, DELETE quita). */
+  adjuntoRuido: (id: number, idArchivo: number) =>
+    `${environment.apiUrl}RegistroTerreno/${id}/ruido/archivos/${idArchivo}/adjunto`,
   uploadImagenTerreno: (subcarpeta?: string) => {
     const base = `${environment.apiUrl}Storage/uploadImagenTerreno`;
     const s = (subcarpeta ?? '').trim();

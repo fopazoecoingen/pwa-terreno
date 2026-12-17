@@ -11,9 +11,22 @@ import { of } from 'rxjs';
 import { TerrenoApiService } from '../../../core/services/terreno-api.service';
 import { OfflineStoreService } from '../../../core/services/offline-store.service';
 import { SessionService } from '../../../core/services/session.service';
-import { ImagenTerreno, RegistroTerreno, etiquetaServicio } from '../../../core/models/terreno.model';
+import {
+  ArchivoRuido,
+  ImagenTerreno,
+  ReceptorRuido,
+  RegistroTerreno,
+  archivosEsperadosRuido,
+  esRuido,
+  etiquetaPeriodoRuido,
+  etiquetaServicio,
+  etiquetaTipoRuido,
+} from '../../../core/models/terreno.model';
 import { normalizarCarpetaBlobStorage } from '../../../core/utils/terreno-paths';
 import { mensajeErrorHttp } from '../../../core/utils/http-error';
+import { receptoresServidorALocal, tamanoLegible } from '../../../core/utils/ruido';
+import { ubicacionDesde } from '../../../core/utils/ubicacion';
+import { UbicacionGpsComponent } from '../../../shared/ubicacion-gps.component';
 
 @Component({
   selector: 'app-detalle-page',
@@ -25,6 +38,7 @@ import { mensajeErrorHttp } from '../../../core/utils/http-error';
     MatIconModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
+    UbicacionGpsComponent,
   ],
   templateUrl: './detalle.page.html',
   styleUrl: './detalle.page.scss',
@@ -41,6 +55,50 @@ export class DetallePage implements OnInit {
   readonly preparandoEdicion = signal(false);
   readonly registro = signal<RegistroTerreno | null>(null);
   readonly imagenes = signal<{ meta: ImagenTerreno; url: string }[]>([]);
+  readonly descargandoArchivo = signal<number | null>(null);
+
+  readonly esRuido = esRuido;
+  readonly etiquetaPeriodo = etiquetaPeriodoRuido;
+  readonly etiquetaTipo = etiquetaTipoRuido;
+  readonly tamano = tamanoLegible;
+  readonly ubicacionDe = (x: { latitud: number | null; longitud: number | null; precisionGps: number | null }) =>
+    ubicacionDesde(x.latitud, x.longitud, x.precisionGps);
+
+  esperados(r: ReceptorRuido): number | null {
+    return archivosEsperadosRuido(r.tipoMedicion);
+  }
+
+  clima(r: ReceptorRuido): string {
+    const partes: string[] = [];
+    if (r.temperatura !== null) partes.push(`${r.temperatura} °C`);
+    if (r.velocidadViento !== null) partes.push(`viento ${r.velocidadViento} km/h`);
+    if (r.humedad !== null) partes.push(`humedad ${r.humedad} %`);
+    if (r.condicionClimatica) partes.push(r.condicionClimatica);
+    return partes.join(' · ');
+  }
+
+  descargarArchivoRuido(a: ArchivoRuido): void {
+    const reg = this.registro();
+    if (!reg || !a.tieneAdjunto || this.descargandoArchivo()) return;
+    this.descargandoArchivo.set(a.id);
+    this.api
+      .descargarAdjuntoRuido(reg.id, a.id)
+      .pipe(finalize(() => this.descargandoArchivo.set(null)))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = a.nombreArchivoOriginal || `archivo-${a.numeroArchivo}`;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+        },
+        error: (err) =>
+          this.snack.open(mensajeErrorHttp(err, 'No se pudo descargar el archivo.'), 'Cerrar', {
+            duration: 5000,
+          }),
+      });
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -136,6 +194,7 @@ export class DetallePage implements OnInit {
               })
             : '',
         fechaCreacion: r.fechaCreacionRegistro,
+        receptoresRuido: receptoresServidorALocal(r.receptoresRuido),
       });
       void this.router.navigate(['/terreno/nuevo'], { queryParams: { localId } });
     } catch (err) {

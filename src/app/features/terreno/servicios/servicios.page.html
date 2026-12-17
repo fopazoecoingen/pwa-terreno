@@ -1,37 +1,146 @@
 <mat-toolbar class="topbar eco-topbar">
-  <button mat-icon-button type="button" (click)="volver()"><mat-icon>arrow_back</mat-icon></button>
+  <button mat-icon-button type="button" (click)="volver()" aria-label="Volver">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
   <img class="eco-isotipo" src="assets/isotipo_ecoingen.png" alt="Ecoingen" />
   <span>Mis servicios</span>
   <span class="spacer"></span>
-  <button mat-icon-button type="button" (click)="cargar()" [disabled]="cargando()">
+  <button mat-icon-button type="button" (click)="cargar()" [disabled]="cargando()" aria-label="Actualizar">
     <mat-icon>refresh</mat-icon>
   </button>
 </mat-toolbar>
 
 <main class="page">
-  <mat-form-field appearance="outline" class="full">
-    <mat-label>Buscar</mat-label>
-    <input matInput [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" placeholder="Empresa, sucursal…" />
-    <mat-icon matPrefix>search</mat-icon>
-  </mat-form-field>
+  <div class="eco-filtros">
+    <app-buscador [(valor)]="filtro" placeholder="Empresa, sucursal, encargado…" />
 
-  @if (cargando()) {
-    <div class="state"><mat-spinner diameter="36"></mat-spinner></div>
-  } @else if (filtrados().length === 0) {
-    <div class="state">Sin servicios disponibles.</div>
-  } @else {
-    @for (s of filtrados(); track s.id) {
-      <article class="card">
-        <div>
-          <strong>{{ etiqueta(s) }}</strong>
-          <span>{{ s.tipoContrato }} · {{ s.anyo }} · {{ s.estadoServicio }}</span>
-          <span>Levantamientos: {{ s.levantamientos }} · Rol: {{ s.rolUsuario || '—' }}</span>
-        </div>
-        <button mat-stroked-button color="primary" type="button" (click)="nuevoEnServicio(s)">
-          <mat-icon>add</mat-icon>
-          Nuevo
+    @if (servicios().length > 0) {
+      <div class="eco-chips" aria-label="Año">
+        @for (a of anyos(); track a) {
+          <button type="button" class="eco-chip" [class.activo]="anyo() === a" (click)="alternarAnyo(a)">
+            {{ a }}
+          </button>
+        }
+        <button
+          type="button"
+          class="eco-chip"
+          [class.activo]="soloSinLevantamientos()"
+          (click)="soloSinLevantamientos.set(!soloSinLevantamientos())"
+        >
+          <mat-icon>pending_actions</mat-icon>
+          Sin levantamientos
         </button>
-      </article>
+      </div>
+
+      @if (tipos().length > 1) {
+        <div class="eco-chips" aria-label="Tipo de servicio">
+          @for (t of tipos(); track t.nombre) {
+            <button
+              type="button"
+              class="eco-chip"
+              [class.activo]="tipo() === t.nombre"
+              (click)="alternarTipo(t.nombre)"
+            >
+              {{ t.nombre }} <span class="n">{{ t.n }}</span>
+            </button>
+          }
+        </div>
+      }
+
+      <div class="eco-resultados">
+        <span>
+          {{ filtrados().length }} de {{ servicios().length }} servicios
+          @if (hayFiltros()) {
+            · <button type="button" (click)="limpiarFiltros()">Limpiar</button>
+          }
+        </span>
+        <span class="orden">
+          <mat-icon>sort</mat-icon>
+          <select [value]="orden()" (change)="orden.set($any($event.target).value)" aria-label="Ordenar">
+            <option value="plazo">Plazo</option>
+            <option value="empresa">Empresa A-Z</option>
+            <option value="levantamientos">Menos levantamientos</option>
+          </select>
+        </span>
+      </div>
     }
+  </div>
+
+  @if (desdeCache()) {
+    <div class="banner warn">
+      <mat-icon>cloud_off</mat-icon>
+      Sin conexión: lista guardada en el teléfono.
+    </div>
+  }
+
+  @if (cargando() && !servicios().length) {
+    <div class="state"><mat-spinner diameter="36"></mat-spinner></div>
+  } @else if (!servicios().length) {
+    <div class="state">
+      <mat-icon>assignment</mat-icon>
+      <p>No tienes servicios asignados.</p>
+    </div>
+  } @else if (!filtrados().length) {
+    <div class="state">
+      <mat-icon>search_off</mat-icon>
+      <p>Ningún servicio coincide con la búsqueda.</p>
+      <button mat-stroked-button color="primary" type="button" (click)="limpiarFiltros()">
+        Limpiar filtros
+      </button>
+    </div>
+  } @else {
+    <div class="lista">
+      @for (s of filtrados(); track s.id) {
+        <article class="card" [class.vencido]="urgencia(s) === 'vencido'" [class.pronto]="urgencia(s) === 'pronto'">
+          <div class="card-top">
+            <span class="avatar" aria-hidden="true">{{ iniciales(s.empresa) }}</span>
+            <div class="titulos">
+              <strong><app-resaltado [texto]="s.empresa || 'Servicio #' + s.id" [terminos]="terminos()" /></strong>
+              @if (s.sucursal) {
+                <span class="sucursal">
+                  <mat-icon>place</mat-icon>
+                  <app-resaltado [texto]="s.sucursal" [terminos]="terminos()" />
+                </span>
+              }
+            </div>
+            <span class="anyo">{{ s.anyo }}</span>
+          </div>
+
+          <div class="tags">
+            @if (s.tipoContrato) {
+              <span class="tag tipo"><app-resaltado [texto]="s.tipoContrato" [terminos]="terminos()" /></span>
+            }
+            @if (s.estadoServicio) {
+              <span class="tag estado" [class]="claseEstado(s.estadoServicio)">{{ s.estadoServicio }}</span>
+            }
+            @if (textoPlazo(s); as plazo) {
+              <span class="tag plazo">
+                <mat-icon>schedule</mat-icon>
+                {{ plazo }}
+              </span>
+            } @else if (s.fechaPlazo) {
+              <span class="tag">Plazo {{ s.fechaPlazo | date: 'dd/MM/yyyy' }}</span>
+            }
+          </div>
+
+          <div class="card-pie">
+            <span class="meta">
+              <mat-icon>photo_camera</mat-icon>
+              {{ s.levantamientos }} {{ s.levantamientos === 1 ? 'levantamiento' : 'levantamientos' }}
+            </span>
+            @if (s.encargado) {
+              <span class="meta">
+                <mat-icon>person</mat-icon>
+                <app-resaltado [texto]="s.encargado" [terminos]="terminos()" />
+              </span>
+            }
+            <button mat-flat-button color="primary" type="button" class="btn-nuevo" (click)="nuevoEnServicio(s)">
+              <mat-icon>add</mat-icon>
+              Levantamiento
+            </button>
+          </div>
+        </article>
+      }
+    </div>
   }
 </main>

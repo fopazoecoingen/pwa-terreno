@@ -11,11 +11,41 @@
   }
 }
 
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  select {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    color: var(--eco-texto);
+    cursor: pointer;
+  }
+}
+
 .banner {
   display: flex;
   gap: 0.5rem;
   align-items: flex-start;
-  padding: 0.75rem 0.9rem;
+  padding: 0.65rem 0.9rem;
   border-radius: 12px;
   font-size: 0.86rem;
 
@@ -26,87 +56,197 @@
 }
 
 .section-title {
-  margin: 0.5rem 0 0.15rem;
-  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #9c8878;
+
+  mat-icon {
+    font-size: 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  .n {
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    background: #f5ece6;
+    font-size: 0.72rem;
+  }
 }
 
-.card.local {
-  border-color: #ffe0b2;
-  background: #fffaf3;
-  box-shadow: 0 2px 10px rgba(255, 107, 53, 0.08);
-}
-
-.err {
-  color: #c62828 !important;
-}
-
-.hint-edit {
-  color: var(--eco-naranja) !important;
-  font-weight: 600 !important;
-  font-size: 0.78rem !important;
-}
-
-.page {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.mes {
+  margin: 0.35rem 0 -0.1rem 0.2rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #6d5a4c;
 }
 
 .state {
   display: grid;
   place-items: center;
-  gap: 0.75rem;
-  padding: 3rem 1rem;
+  gap: 0.6rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
   color: #8a7468;
 
-  &.empty mat-icon {
-    font-size: 48px;
-    width: 48px;
-    height: 48px;
+  p {
+    margin: 0;
+  }
+
+  &.empty > mat-icon {
+    font-size: 44px;
+    width: 44px;
+    height: 44px;
+    opacity: 0.6;
   }
 }
 
 .card {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 0.75rem;
   width: 100%;
   border: 1px solid #f0e0cd;
   background: #fff;
   border-radius: 14px;
-  padding: 0.95rem 1rem;
+  padding: 0.8rem 0.75rem 0.8rem 0.8rem;
   text-align: left;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(93, 64, 55, 0.06);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 
-  strong {
-    display: block;
-    color: #3a2a1a;
+  &:active {
+    border-color: var(--eco-naranja);
   }
 
-  span {
-    display: block;
-    margin-top: 0.2rem;
-    color: #8a7468;
-    font-size: 0.84rem;
+  &.local {
+    border-color: #ffe0b2;
+    background: #fffaf3;
   }
 
-  .svc {
-    color: #00695c;
+  &.local.error {
+    border-color: #ffcdd2;
+    background: #fff8f8;
   }
 }
 
-.card-meta {
+.icono {
+  flex: none;
+  align-self: flex-start;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--eco-naranja-claro);
+  color: var(--eco-naranja-oscuro);
+
+  mat-icon {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  strong {
+    color: #3a2a1a;
+    font-size: 0.98rem;
+    line-height: 1.25;
+  }
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tag,
+.estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #f5ece6;
+  color: #6d5a4c;
+}
+
+.tag {
+  &.ruido {
+    background: #e3f2fd;
+    color: #1565c0;
+  }
+
+  &.num {
+    background: transparent;
+    padding-left: 0;
+    color: #9c8878;
+  }
+}
+
+.estado {
+  &.borrador {
+    background: #eceff1;
+    color: #546e7a;
+  }
+
+  &.pendiente {
+    background: #fff3e0;
+    color: #e65100;
+  }
+
+  &.error {
+    background: #ffebee;
+    color: #c62828;
+  }
+}
+
+.svc {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  color: #00695c;
+  font-size: 0.82rem;
+
+  mat-icon {
+    flex: none;
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.err {
+  color: #c62828;
+  font-size: 0.8rem;
+}
+
+.card-meta {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
   color: #9c8878;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   white-space: nowrap;
 }

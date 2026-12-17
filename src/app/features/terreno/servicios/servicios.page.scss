@@ -20,43 +20,234 @@
   gap: 0.75rem;
 }
 
-.full {
-  width: 100%;
+.orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  select {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    color: var(--eco-texto);
+    cursor: pointer;
+  }
+}
+
+.banner {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+
+  &.warn {
+    background: #fff3e0;
+    color: #e65100;
+  }
 }
 
 .state {
-  padding: 2rem;
+  display: grid;
+  place-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
   text-align: center;
   color: #8a7468;
+
+  p {
+    margin: 0;
+  }
+
+  > mat-icon {
+    font-size: 44px;
+    width: 44px;
+    height: 44px;
+    opacity: 0.6;
+  }
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
 }
 
 .card {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: center;
   background: #fff;
-  border: 1px solid #e0f2f1;
-  border-radius: 16px;
-  padding: 1rem 1.05rem;
-  box-shadow: 0 2px 10px rgba(0, 137, 123, 0.08);
+  border: 1px solid #f0e0cd;
+  border-left: 4px solid #f0e0cd;
+  border-radius: 14px;
+  padding: 0.85rem 0.9rem 0.75rem;
+  box-shadow: 0 2px 8px rgba(93, 64, 55, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+
+  &.pronto {
+    border-left-color: #ffa000;
+  }
+
+  &.vencido {
+    border-left-color: #d32f2f;
+  }
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--eco-naranja-claro);
+  color: var(--eco-naranja-oscuro);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.titulos {
+  flex: 1;
+  min-width: 0;
 
   strong {
     display: block;
-    color: #004d40;
+    color: #3a2a1a;
     font-size: 1rem;
+    line-height: 1.25;
   }
 
-  span {
-    display: block;
-    margin-top: 0.25rem;
-    color: #607d8b;
-    font-size: 0.82rem;
+  .sucursal {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin-top: 0.15rem;
+    color: #6d5a4c;
+    font-size: 0.86rem;
+
+    mat-icon {
+      flex: none;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+      color: var(--eco-naranja);
+    }
+  }
+}
+
+.anyo {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #9c8878;
+  padding-top: 0.1rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: #f5ece6;
+  color: #6d5a4c;
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
   }
 
-  button {
-    flex-shrink: 0;
-    border-color: #00897b !important;
-    color: #00897b !important;
+  &.tipo {
+    background: #e3f2fd;
+    color: #1565c0;
+  }
+
+  &.estado {
+    background: #eceff1;
+    color: #546e7a;
+
+    &.ok {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    &.curso {
+      background: #e0f2f1;
+      color: #00796b;
+    }
+
+    &.pend {
+      background: #fff8e1;
+      color: #a86b00;
+    }
+  }
+
+  &.plazo {
+    background: #fff3e0;
+    color: #e65100;
+  }
+}
+
+.card.vencido .tag.plazo {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.card-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #f5ece6;
+
+  .meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: #8a7468;
+    font-size: 0.8rem;
+    min-width: 0;
+
+    mat-icon {
+      flex: none;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .btn-nuevo {
+    margin-left: auto;
+    height: 36px;
+    border-radius: 10px;
+    font-weight: 700;
+
+    mat-icon {
+      margin-right: 0.2rem;
+    }
   }
 }

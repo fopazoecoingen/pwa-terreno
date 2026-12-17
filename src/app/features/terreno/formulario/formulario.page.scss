@@ -43,9 +43,52 @@
   gap: 0.65rem;
   margin-top: 0.25rem;
 
-  button mat-icon,
-  button mat-spinner {
-    margin-right: 0.3rem;
+  button {
+    min-height: 44px;
+  }
+
+  button.cargando {
+    cursor: progress;
+  }
+}
+
+// Ícono/loader + texto alineados dentro del botón, sin cambiar su alto.
+.btn-contenido {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  line-height: 1;
+
+  mat-icon {
+    margin: 0;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// Spinner liviano que toma el color del texto del botón (blanco en el naranjo, naranjo en el borde).
+.loader {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0.9;
+  animation: girar 0.7s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader {
+    animation-duration: 1.6s;
   }
 }
 
@@ -193,9 +236,9 @@
   background: var(--eco-gradient) !important;
   color: #fff !important;
 
-  mat-icon,
-  mat-spinner {
-    margin-right: 0.35rem;
+  // Mientras envía queda deshabilitado: mantener el naranjo, apenas atenuado.
+  &.cargando {
+    opacity: 0.92;
   }
 }
 
@@ -204,3 +247,4 @@
   height: 44px;
   margin-top: 0.25rem;
 }
+

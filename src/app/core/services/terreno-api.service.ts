@@ -4,10 +4,12 @@ import { Observable, from, map } from 'rxjs';
 import { API } from '../config/api.config';
 import { SessionService } from './session.service';
 import {
+  ArchivoRuido,
   ImagenTerreno,
   RegistroTerreno,
   RegistroTerrenoCreacion,
   ServicioTerreno,
+  mapArchivoRuido,
   mapImagen,
   mapRegistro,
   mapServicio,
@@ -100,15 +102,84 @@ export class TerrenoApiService {
       throw new Error('La foto quedó vacía al preparar el envío. Vuelve a seleccionarla.');
     }
 
+    const raw = await this.postMultipart(
+      API.uploadImagenTerreno(subcarpeta),
+      file,
+      file.name || normalizarNombreFoto(nombreArchivo, file.type),
+      'Error al subir imagen',
+    );
+
+    const o = (raw ?? {}) as Record<string, unknown>;
+    return String(
+      o['uri'] ??
+        o['Uri'] ??
+        o['url'] ??
+        o['Url'] ??
+        o['blobUri'] ??
+        o['BlobUri'] ??
+        (o['blob'] as Record<string, unknown> | undefined)?.['uri'] ??
+        (o['Blob'] as Record<string, unknown> | undefined)?.['Uri'] ??
+        '',
+    ).trim();
+  }
+
+  /**
+   * Sube (o reemplaza) el archivo del sonómetro de una fila de medición de ruido.
+   * `idArchivo` es el Id que devolvió el servidor en el último guardado (cambia en cada guardado).
+   */
+  async subirAdjuntoRuido(
+    idRegistro: number,
+    idArchivo: number,
+    blob: Blob,
+    nombreArchivo: string,
+  ): Promise<ArchivoRuido> {
+    const buffer = await blob.arrayBuffer();
+    if (!buffer.byteLength) {
+      throw new Error(`El archivo «${nombreArchivo}» está vacío en el teléfono. Vuelve a adjuntarlo.`);
+    }
+    const tipo = blob.type || 'application/octet-stream';
+    const fresco = new Blob([buffer], { type: tipo });
+    let file: File;
+    try {
+      file = new File([fresco], nombreArchivo, { type: tipo, lastModified: Date.now() });
+    } catch {
+      file = Object.assign(fresco, { name: nombreArchivo, lastModified: Date.now() }) as File;
+    }
+    const raw = await this.postMultipart(
+      API.adjuntoRuido(idRegistro, idArchivo),
+      file,
+      nombreArchivo,
+      'Error al subir el archivo del sonómetro',
+    );
+    return mapArchivoRuido(raw);
+  }
+
+  descargarAdjuntoRuido(idRegistro: number, idArchivo: number): Observable<Blob> {
+    return this.http.get(API.adjuntoRuido(idRegistro, idArchivo), { responseType: 'blob' });
+  }
+
+  eliminarAdjuntoRuido(idRegistro: number, idArchivo: number): Observable<void> {
+    return this.http
+      .delete<unknown>(API.adjuntoRuido(idRegistro, idArchivo))
+      .pipe(map(() => undefined));
+  }
+
+  /** POST multipart con fetch (ver nota de iOS en subirImagen). Devuelve el JSON de respuesta. */
+  private async postMultipart(
+    url: string,
+    file: Blob,
+    nombre: string,
+    errorBase: string,
+  ): Promise<unknown> {
     const form = new FormData();
-    form.append('file', file, file.name || normalizarNombreFoto(nombreArchivo, file.type));
+    form.append('file', file, nombre);
 
     const token = this.session.token().replace(/^Bearer\s+/i, '').trim();
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     // No setear Content-Type: el browser pone multipart boundary.
 
-    const res = await fetch(API.uploadImagenTerreno(subcarpeta), {
+    const res = await fetch(url, {
       method: 'POST',
       headers,
       body: form,
@@ -136,24 +207,13 @@ export class TerrenoApiService {
                 text ??
                 res.statusText,
             );
-      throw Object.assign(new Error(msg || `Error al subir imagen (HTTP ${res.status})`), {
+      throw Object.assign(new Error(msg || `${errorBase} (HTTP ${res.status})`), {
         status: res.status,
         error: raw,
       });
     }
 
-    const o = (raw ?? {}) as Record<string, unknown>;
-    return String(
-      o['uri'] ??
-        o['Uri'] ??
-        o['url'] ??
-        o['Url'] ??
-        o['blobUri'] ??
-        o['BlobUri'] ??
-        (o['blob'] as Record<string, unknown> | undefined)?.['uri'] ??
-        (o['Blob'] as Record<string, unknown> | undefined)?.['Uri'] ??
-        '',
-    ).trim();
+    return raw;
   }
 
   descargarInforme(id: number): Observable<Blob> {

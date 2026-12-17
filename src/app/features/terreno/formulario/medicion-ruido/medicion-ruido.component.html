@@ -1,0 +1,279 @@
+<section class="ruido">
+  <div class="ruido-header">
+    <mat-icon>graphic_eq</mat-icon>
+    <strong>Medición de ruido</strong>
+    <span class="contador">
+      {{ receptores().length }} {{ receptores().length === 1 ? 'medición' : 'mediciones' }}
+    </span>
+  </div>
+
+  @if (!receptores().length) {
+    <p class="hint">
+      Agrega una medición por cada receptor y periodo (diurno / nocturno), con los archivos del
+      sonómetro y su resultado preliminar.
+    </p>
+  }
+
+  @for (r of receptores(); track r.clave; let i = $index) {
+    <article class="receptor" [class.abierto]="estaAbierto(r)">
+      <button type="button" class="receptor-titulo" (click)="alternar(r)">
+        <span class="num">{{ i + 1 }}</span>
+        <span class="titulo-texto">
+          <strong>{{ r.receptor.trim() || 'Receptor sin nombre' }}</strong>
+          <small>
+            {{ etiquetaPeriodo(r.periodo) }} · {{ etiquetaTipo(r.tipoMedicion) }}
+            @if (resumenHorario(r); as h) {
+              · {{ h }}
+            }
+            · {{ archivosConDatos(r) }}{{ esperados(r) ? '/' + esperados(r) : '' }} archivos
+          </small>
+        </span>
+        <mat-icon>{{ estaAbierto(r) ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+
+      @if (estaAbierto(r)) {
+        <div class="receptor-cuerpo">
+          <div class="fila-2">
+            <mat-form-field appearance="outline">
+              <mat-label>Receptor</mat-label>
+              <input
+                matInput
+                [(ngModel)]="r.receptor"
+                maxlength="50"
+                placeholder="Ej. LG6"
+                [disabled]="deshabilitado()"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Periodo</mat-label>
+              <mat-select [(ngModel)]="r.periodo" [disabled]="deshabilitado()">
+                @for (p of periodos; track p.valor) {
+                  <mat-option [value]="p.valor">{{ p.etiqueta }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Tipo de medición</mat-label>
+            <mat-select
+              [(ngModel)]="r.tipoMedicion"
+              (selectionChange)="cambiarTipo(r)"
+              [disabled]="deshabilitado()"
+            >
+              @for (t of tipos; track t.valor) {
+                <mat-option [value]="t.valor">{{ t.etiqueta }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <div class="fila-2">
+            <mat-form-field appearance="outline">
+              <mat-label>Hora inicio</mat-label>
+              <input matInput type="time" [(ngModel)]="r.horaInicio" [disabled]="deshabilitado()" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Hora fin</mat-label>
+              <input matInput type="time" [(ngModel)]="r.horaFin" [disabled]="deshabilitado()" />
+            </mat-form-field>
+          </div>
+
+          <div class="fila-3">
+            <mat-form-field appearance="outline">
+              <mat-label>Temp.</mat-label>
+              <input
+                matInput
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                [(ngModel)]="r.temperatura"
+                [disabled]="deshabilitado()"
+              />
+              <span matTextSuffix>°C</span>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Viento</mat-label>
+              <input
+                matInput
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                min="0"
+                [(ngModel)]="r.velocidadViento"
+                [disabled]="deshabilitado()"
+              />
+              <span matTextSuffix>km/h</span>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Humedad</mat-label>
+              <input
+                matInput
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                min="0"
+                max="100"
+                [(ngModel)]="r.humedad"
+                [disabled]="deshabilitado()"
+              />
+              <span matTextSuffix>%</span>
+            </mat-form-field>
+          </div>
+
+          <div class="ubicacion-receptor">
+            <span class="sub">Ubicación del receptor</span>
+            <app-ubicacion-gps
+              [(ubicacion)]="r.ubicacion"
+              [deshabilitado]="deshabilitado()"
+              etiqueta="Capturar ubicación del receptor"
+            />
+          </div>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Condición climática</mat-label>
+            <input
+              matInput
+              [(ngModel)]="r.condicionClimatica"
+              maxlength="200"
+              placeholder="Ej. despejado, nubosidad parcial"
+              [disabled]="deshabilitado()"
+            />
+          </mat-form-field>
+
+          <div class="archivos">
+            <div class="archivos-header">
+              <strong>Archivos del sonómetro</strong>
+              <span class="hint">
+                {{ archivosConDatos(r) }}{{ esperados(r) ? ' de ' + esperados(r) : '' }}
+              </span>
+            </div>
+
+            @for (a of r.archivos; track a.clave; let j = $index) {
+              <div class="archivo">
+                <div class="archivo-datos">
+                  <span class="archivo-num">{{ j + 1 }}</span>
+                  <mat-form-field appearance="outline" class="campo-num">
+                    <mat-label>N° archivo</mat-label>
+                    <input
+                      matInput
+                      [(ngModel)]="a.numeroArchivo"
+                      maxlength="30"
+                      inputmode="numeric"
+                      [disabled]="deshabilitado()"
+                    />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="campo-db">
+                    <mat-label>Resultado</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      inputmode="decimal"
+                      step="0.1"
+                      min="0"
+                      [(ngModel)]="a.resultadoDb"
+                      [disabled]="deshabilitado()"
+                    />
+                    <span matTextSuffix>dB</span>
+                  </mat-form-field>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="btn-quitar-fila"
+                    (click)="quitarArchivo(r, a)"
+                    [disabled]="deshabilitado()"
+                    aria-label="Quitar archivo"
+                  >
+                    <mat-icon>remove_circle_outline</mat-icon>
+                  </button>
+                </div>
+
+                <div class="adjunto">
+                  @if (pendiente(a); as f) {
+                    <span class="chip pendiente">
+                      <mat-icon>schedule</mat-icon>
+                      <span class="chip-texto">{{ f.name }} · {{ tamano(f.size) }} (por subir)</span>
+                      <button type="button" (click)="quitarPendiente(a)" aria-label="Quitar adjunto">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </span>
+                  } @else if (a.tieneAdjuntoServidor && !a.quitarAdjunto) {
+                    <span class="chip enviado">
+                      <mat-icon>cloud_done</mat-icon>
+                      <span class="chip-texto">{{ a.nombreAdjuntoServidor || 'Archivo enviado' }}</span>
+                      <button
+                        type="button"
+                        (click)="marcarQuitarServidor(a, true)"
+                        [disabled]="deshabilitado()"
+                        aria-label="Quitar del servidor"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </span>
+                  } @else if (a.tieneAdjuntoServidor && a.quitarAdjunto) {
+                    <span class="chip quitar">
+                      <mat-icon>delete</mat-icon>
+                      <span class="chip-texto">Se quitará al guardar</span>
+                      <button
+                        type="button"
+                        (click)="marcarQuitarServidor(a, false)"
+                        aria-label="Deshacer"
+                      >
+                        <mat-icon>undo</mat-icon>
+                      </button>
+                    </span>
+                  }
+
+                  @if (!deshabilitado()) {
+                    <label class="btn-adjuntar">
+                      <mat-icon>attach_file</mat-icon>
+                      {{ pendiente(a) || (a.tieneAdjuntoServidor && !a.quitarAdjunto) ? 'Cambiar' : 'Adjuntar' }}
+                      <input type="file" hidden (change)="onAdjunto(a, $event)" />
+                    </label>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (r.archivos.length < maxArchivos && !deshabilitado()) {
+              <button mat-stroked-button type="button" class="btn-fila" (click)="agregarArchivo(r)">
+                <mat-icon>add</mat-icon>
+                Agregar archivo
+              </button>
+            }
+          </div>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Observación de la medición</mat-label>
+            <textarea
+              matInput
+              rows="2"
+              maxlength="500"
+              [(ngModel)]="r.observacion"
+              [disabled]="deshabilitado()"
+            ></textarea>
+          </mat-form-field>
+
+          @if (!deshabilitado()) {
+            <div class="receptor-acciones">
+              <button mat-button type="button" (click)="duplicarOtroPeriodo(r)">
+                <mat-icon>content_copy</mat-icon>
+                Copiar a {{ r.periodo === 'DIURNO' ? 'nocturno' : 'diurno' }}
+              </button>
+              <button mat-button color="warn" type="button" (click)="eliminarReceptor(r)">
+                <mat-icon>delete</mat-icon>
+                Eliminar
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </article>
+  }
+
+  @if (!deshabilitado()) {
+    <button mat-flat-button type="button" class="btn-agregar" (click)="agregarReceptor()">
+      <mat-icon>add</mat-icon>
+      Agregar receptor
+    </button>
+  }
+</section>

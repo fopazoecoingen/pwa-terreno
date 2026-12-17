@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -16,8 +17,13 @@ import { TerrenoApiService } from '../../../core/services/terreno-api.service';
 import { OfflineStoreService } from '../../../core/services/offline-store.service';
 import { OfflineSyncService } from '../../../core/services/offline-sync.service';
 import { ConnectivityService } from '../../../core/services/connectivity.service';
-import { ServicioTerreno, etiquetaServicio } from '../../../core/models/terreno.model';
-import type { RegistroLocal } from '../../../core/models/offline-registro.model';
+import { ServicioTerreno, esRuido, etiquetaServicio } from '../../../core/models/terreno.model';
+import type {
+  ReceptorRuidoLocal,
+  RegistroLocal,
+} from '../../../core/models/offline-registro.model';
+import { receptoresServidorALocal, validarReceptores } from '../../../core/utils/ruido';
+import { MedicionRuidoComponent } from './medicion-ruido/medicion-ruido.component';
 import {
   normalizarCarpetaBlobStorage,
   subcarpetaBlobParaRegistro,
@@ -49,6 +55,7 @@ interface FotoExistente {
     MatSelectModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
+    MedicionRuidoComponent,
   ],
   templateUrl: './formulario.page.html',
   styleUrl: './formulario.page.scss',
@@ -87,6 +94,23 @@ export class FormularioPage implements OnInit, OnDestroy {
     observacion: [''],
     servicioEcoingenId: [0 as number],
   });
+
+  /** Ubicación GPS del levantamiento. */
+
+  // Medición de ruido
+  readonly receptoresRuido = signal<ReceptorRuidoLocal[]>([]);
+  /** Archivos del sonómetro por subir: clave de la fila → archivo. */
+  readonly adjuntosRuido = signal<Record<string, File>>({});
+  /**
+   * false = registro ya enviado cuyo detalle de ruido no se pudo leer (sin red):
+   * no se edita ni se envía, para no borrar lo que hay en el servidor.
+   */
+  readonly ruidoCargado = signal(true);
+  readonly cargandoRuido = signal(false);
+  private readonly descripcion = toSignal(this.form.controls.descripcion.valueChanges, {
+    initialValue: this.form.controls.descripcion.value,
+  });
+  readonly esRuido = computed(() => esRuido(this.descripcion()));
 
   etiqueta = etiquetaServicio;
 
@@ -166,8 +190,49 @@ export class FormularioPage implements OnInit, OnDestroy {
       })),
     );
 
+    await this.cargarRuido(reg);
+
     if (this.serverId() && carpeta) {
       await this.cargarFotosServidor(carpeta);
+    }
+  }
+
+  /** Detalle de ruido del registro local (o del servidor si la copia local no lo tiene). */
+  private async cargarRuido(reg: RegistroLocal): Promise<void> {
+    const adjuntos = await this.store.listarAdjuntosRuido(reg.localId);
+    const pendientes: Record<string, File> = {};
+    for (const a of adjuntos) {
+      pendientes[a.archivoClave] = new File([a.blob], a.nombre, {
+        type: a.mimeType || 'application/octet-stream',
+      });
+    }
+    this.adjuntosRuido.set(pendientes);
+
+    if (reg.receptoresRuido !== undefined) {
+      this.receptoresRuido.set(reg.receptoresRuido);
+      this.ruidoCargado.set(true);
+      return;
+    }
+
+    const sid = this.serverId();
+    if (!sid) {
+      this.receptoresRuido.set([]);
+      this.ruidoCargado.set(true);
+      return;
+    }
+
+    // Copia local antigua sin el detalle: leerlo del servidor.
+    this.ruidoCargado.set(false);
+    if (!this.online()) return;
+    this.cargandoRuido.set(true);
+    try {
+      const servidor = await firstValueFrom(this.api.obtener(sid));
+      this.receptoresRuido.set(receptoresServidorALocal(servidor.receptoresRuido));
+      this.ruidoCargado.set(true);
+    } catch {
+      // Queda sin cargar: el formulario lo avisa y no se envía.
+    } finally {
+      this.cargandoRuido.set(false);
     }
   }
 
@@ -309,6 +374,7 @@ export class FormularioPage implements OnInit, OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
+    if (!this.validarRuido()) return;
 
     this.enviando.set(true);
     try {
@@ -367,6 +433,30 @@ export class FormularioPage implements OnInit, OnDestroy {
     }
   }
 
+  /** Revisa el detalle de ruido antes de enviar. false = no se envía. */
+  private validarRuido(): boolean {
+    if (!this.ruidoCargado()) return true; // no se envía el detalle
+    const receptores = this.receptoresRuido();
+
+    if (!this.esRuido()) {
+      if (!receptores.length) return true;
+      return confirm(
+        `El tipo de lugar ya no es "Ruido": se borrarán ${receptores.length} medición(es) de ruido. ¿Continuar?`,
+      );
+    }
+
+    const errores = validarReceptores(receptores, new Set(Object.keys(this.adjuntosRuido())));
+    if (errores.length) {
+      const extra = errores.length > 1 ? ` (y ${errores.length - 1} más)` : '';
+      this.snack.open(`${errores[0]}${extra}`, 'Cerrar', { duration: 6500 });
+      return false;
+    }
+    if (!receptores.length) {
+      return confirm('No agregaste mediciones de ruido. ¿Enviar el registro de todas formas?');
+    }
+    return true;
+  }
+
   private async persistirLocal(estado: 'borrador' | 'pendiente'): Promise<RegistroLocal> {
     const v = this.form.getRawValue();
     const usuarioId = this.session.usuarioId();
@@ -397,11 +487,38 @@ export class FormularioPage implements OnInit, OnDestroy {
       ultimoError: null,
       fotosEsperadas: this.fotos().length,
       rutasAEliminar: [...this.rutasAEliminar()],
+      // Copia plana (IndexedDB) del detalle; si no se pudo cargar se conserva lo que había.
+      receptoresRuido: this.ruidoCargado()
+        ? (JSON.parse(JSON.stringify(this.receptoresRuido())) as ReceptorRuidoLocal[])
+        : existente?.receptoresRuido,
       fechaCreacion: existente?.fechaCreacion ?? ahora,
       fechaModificacion: ahora,
     };
 
     await this.store.guardarRegistro(registro);
+
+    // Archivos del sonómetro pendientes: solo los de filas que siguen existiendo.
+    const filas = new Set(
+      (registro.receptoresRuido ?? []).flatMap((r) => r.archivos.map((a) => a.clave)),
+    );
+    const adjuntos = await Promise.all(
+      Object.entries(this.adjuntosRuido())
+        .filter(([clave]) => filas.has(clave))
+        .map(async ([clave, file]) => {
+          const mime = file.type || 'application/octet-stream';
+          const buffer = await file.arrayBuffer();
+          if (!buffer.byteLength) {
+            throw new Error(`El archivo «${file.name}» quedó vacío. Vuelve a adjuntarlo.`);
+          }
+          return {
+            archivoClave: clave,
+            nombre: file.name || 'archivo',
+            mimeType: mime,
+            blob: new Blob([buffer], { type: mime }),
+          };
+        }),
+    );
+    await this.store.reemplazarAdjuntosRuido(id, adjuntos);
 
     const fotosMaterializadas = await Promise.all(
       this.fotos().map(async (f, orden) => {

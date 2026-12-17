@@ -1,5 +1,7 @@
 <mat-toolbar class="topbar eco-topbar">
-  <button mat-icon-button type="button" (click)="volver()"><mat-icon>arrow_back</mat-icon></button>
+  <button mat-icon-button type="button" (click)="volver()" aria-label="Volver">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
   <img class="eco-isotipo" src="assets/isotipo_ecoingen.png" alt="Ecoingen" />
   <span>Mis registros</span>
   <span class="spacer"></span>
@@ -16,69 +18,158 @@
       <mat-icon>sync</mat-icon>
     }
   </button>
-  <button mat-icon-button type="button" (click)="cargar()" [disabled]="cargando()">
+  <button mat-icon-button type="button" (click)="cargar()" [disabled]="cargando()" aria-label="Actualizar">
     <mat-icon>refresh</mat-icon>
   </button>
-  <button mat-icon-button type="button" (click)="nuevo()"><mat-icon>add</mat-icon></button>
+  <button mat-icon-button type="button" (click)="nuevo()" aria-label="Nuevo registro">
+    <mat-icon>add</mat-icon>
+  </button>
 </mat-toolbar>
 
 <main class="page">
+  <div class="eco-filtros">
+    <app-buscador [(valor)]="filtro" placeholder="Terreno, empresa, sucursal o N°…" />
+
+    @if (tipos().length > 1) {
+      <div class="eco-chips" aria-label="Tipo de lugar">
+        @for (t of tipos(); track t.nombre) {
+          <button type="button" class="eco-chip" [class.activo]="tipo() === t.nombre" (click)="alternarTipo(t.nombre)">
+            <mat-icon>{{ t.icono }}</mat-icon>
+            {{ t.nombre }} <span class="n">{{ t.n }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if (total() > 0) {
+      <div class="eco-resultados">
+        <span>
+          {{ totalFiltrado() }} de {{ total() }} registros
+          @if (hayFiltros()) {
+            · <button type="button" (click)="limpiarFiltros()">Limpiar</button>
+          }
+        </span>
+        <span class="orden">
+          <mat-icon>sort</mat-icon>
+          <select [value]="orden()" (change)="orden.set($any($event.target).value)" aria-label="Ordenar">
+            <option value="recientes">Más recientes</option>
+            <option value="antiguos">Más antiguos</option>
+            <option value="nombre">Nombre A-Z</option>
+          </select>
+        </span>
+      </div>
+    }
+  </div>
+
   @if (!online()) {
     <div class="banner warn">
       <mat-icon>cloud_off</mat-icon>
-      Modo offline. Se muestran borradores locales
-      @if (desdeCache()) {
-        y la última lista del servidor en caché.
-      }
+      <span>
+        Modo offline. Se muestran los borradores del teléfono
+        @if (desdeCache()) {
+          y la última lista del servidor guardada.
+        }
+      </span>
     </div>
   }
 
-  @if (cargando()) {
+  @if (cargando() && !total()) {
     <div class="state"><mat-spinner diameter="36"></mat-spinner></div>
+  } @else if (!total()) {
+    <div class="state empty">
+      <mat-icon>inbox</mat-icon>
+      <p>Aún no tienes registros{{ desdeCache() ? ' (caché vacía)' : '' }}.</p>
+      <button mat-flat-button color="primary" type="button" (click)="nuevo()">Crear registro</button>
+    </div>
+  } @else if (!totalFiltrado()) {
+    <div class="state empty">
+      <mat-icon>search_off</mat-icon>
+      <p>Ningún registro coincide con la búsqueda.</p>
+      <button mat-stroked-button color="primary" type="button" (click)="limpiarFiltros()">
+        Limpiar filtros
+      </button>
+    </div>
   } @else {
-    @if (locales().length > 0) {
-      <h3 class="section-title">En este teléfono</h3>
-      @for (r of locales(); track r.localId) {
-        <button type="button" class="card local" (click)="abrirLocal(r)">
+    @if (localesFiltrados().length > 0) {
+      <h3 class="section-title">
+        <mat-icon>smartphone</mat-icon>
+        En este teléfono
+        <span class="n">{{ localesFiltrados().length }}</span>
+      </h3>
+      @for (r of localesFiltrados(); track r.localId) {
+        <button type="button" class="card local" [class.error]="r.estadoSync === 'error'" (click)="abrirLocal(r)">
+          <span class="icono" aria-hidden="true"><mat-icon>{{ iconoTipo(r.descripcion) }}</mat-icon></span>
           <div class="card-main">
-            <strong>{{ r.nombreTerreno }}</strong>
-            <span>{{ r.descripcion || 'Sin tipo' }} · {{ etiquetaEstado(r.estadoSync) }}</span>
-            <span class="hint-edit">Toca para editar</span>
+            <strong><app-resaltado [texto]="r.nombreTerreno || 'Sin nombre'" [terminos]="terminos()" /></strong>
+            <div class="tags">
+              <span class="estado" [class]="r.estadoSync">{{ etiquetaEstado(r.estadoSync) }}</span>
+              <span class="tag">{{ r.descripcion || 'Sin tipo' }}</span>
+              @if (r.receptoresRuido?.length) {
+                <span class="tag ruido">{{ r.receptoresRuido?.length }} mediciones</span>
+              }
+            </div>
+            @if (r.servicioEtiqueta) {
+              <span class="svc"><app-resaltado [texto]="r.servicioEtiqueta" [terminos]="terminos()" /></span>
+            }
             @if (r.ultimoError) {
               <span class="err">{{ r.ultimoError }}</span>
             }
           </div>
           <div class="card-meta">
-            <span>{{ r.fechaModificacion | date: 'dd/MM/yyyy HH:mm' }}</span>
+            <span>{{ r.fechaModificacion | date: 'dd/MM HH:mm' }}</span>
             <mat-icon>edit</mat-icon>
           </div>
         </button>
       }
     }
 
-    <h3 class="section-title">En servidor</h3>
-    @if (registros().length === 0) {
+    @if (registrosFiltrados().length > 0) {
+      <h3 class="section-title">
+        <mat-icon>cloud_done</mat-icon>
+        En servidor
+        <span class="n">{{ registrosFiltrados().length }}</span>
+      </h3>
+      @for (g of grupos(); track g.clave) {
+        @if (g.titulo) {
+          <h4 class="mes">{{ g.titulo }}</h4>
+        }
+        @for (r of g.registros; track r.id) {
+          <button type="button" class="card" (click)="abrirServidor(r)">
+            <span class="icono" aria-hidden="true"><mat-icon>{{ iconoTipo(r.descripcion) }}</mat-icon></span>
+            <div class="card-main">
+              <strong><app-resaltado [texto]="r.nombreTerreno || 'Sin nombre'" [terminos]="terminos()" /></strong>
+              <div class="tags">
+                <span class="tag">{{ r.descripcion || 'Sin tipo' }}</span>
+                @if (r.cantidadReceptores) {
+                  <span class="tag ruido">{{ r.cantidadReceptores }} receptores</span>
+                }
+                <span class="tag num">#<app-resaltado [texto]="'' + r.id" [terminos]="terminos()" /></span>
+              </div>
+              @if (r.servicioEmpresa || r.servicioSucursal) {
+                <span class="svc">
+                  <mat-icon>assignment</mat-icon>
+                  <span>
+                    <app-resaltado [texto]="r.servicioEmpresa" [terminos]="terminos()" />
+                    @if (r.servicioEmpresa && r.servicioSucursal) {
+                      ·
+                    }
+                    <app-resaltado [texto]="r.servicioSucursal" [terminos]="terminos()" />
+                  </span>
+                </span>
+              }
+            </div>
+            <div class="card-meta">
+              <span>{{ r.fechaCreacionRegistro | date: 'dd/MM/yyyy' }}</span>
+              <mat-icon>chevron_right</mat-icon>
+            </div>
+          </button>
+        }
+      }
+    } @else if (localesFiltrados().length === 0) {
       <div class="state empty">
         <mat-icon>inbox</mat-icon>
-        <p>Sin registros en servidor{{ desdeCache() ? ' (caché vacía)' : '' }}.</p>
-        <button mat-flat-button color="primary" type="button" (click)="nuevo()">Crear registro</button>
+        <p>Sin registros en servidor.</p>
       </div>
-    } @else {
-      @for (r of registros(); track r.id) {
-        <button type="button" class="card" (click)="abrirServidor(r)">
-          <div class="card-main">
-            <strong>{{ r.nombreTerreno }}</strong>
-            <span>{{ r.descripcion || 'Sin tipo' }}</span>
-            @if (r.servicioEmpresa || r.servicioSucursal) {
-              <span class="svc">{{ r.servicioEmpresa }} · {{ r.servicioSucursal }}</span>
-            }
-          </div>
-          <div class="card-meta">
-            <span>{{ r.fechaCreacionRegistro | date: 'dd/MM/yyyy HH:mm' }}</span>
-            <mat-icon>chevron_right</mat-icon>
-          </div>
-        </button>
-      }
     }
   }
 </main>
