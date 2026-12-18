@@ -70,11 +70,23 @@
           <div class="fila-2">
             <mat-form-field appearance="outline">
               <mat-label>Hora inicio</mat-label>
-              <input matInput type="time" [(ngModel)]="r.horaInicio" [disabled]="deshabilitado()" />
+              <input
+                matInput
+                type="time"
+                [class.sin-hora]="!r.horaInicio"
+                [(ngModel)]="r.horaInicio"
+                [disabled]="deshabilitado()"
+              />
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>Hora fin</mat-label>
-              <input matInput type="time" [(ngModel)]="r.horaFin" [disabled]="deshabilitado()" />
+              <input
+                matInput
+                type="time"
+                [class.sin-hora]="!r.horaFin"
+                [(ngModel)]="r.horaFin"
+                [disabled]="deshabilitado()"
+              />
             </mat-form-field>
           </div>
 
@@ -163,7 +175,7 @@
                     />
                   </mat-form-field>
                   <mat-form-field appearance="outline" class="campo-db">
-                    <mat-label>Resultado</mat-label>
+                    <mat-label>dB(A)</mat-label>
                     <input
                       matInput
                       type="number"
@@ -173,7 +185,6 @@
                       [(ngModel)]="a.resultadoDb"
                       [disabled]="deshabilitado()"
                     />
-                    <span matTextSuffix>dB</span>
                   </mat-form-field>
                   <button
                     mat-icon-button
